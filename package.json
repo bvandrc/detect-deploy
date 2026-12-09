@@ -23,8 +23,8 @@
     "@types/node": "^24",
     "es-toolkit": "^1",
     "esbuild": "^0.28",
-    "ts-extras": "^2",
-    "type-fest": "^5",
+    "ts-extras": "^3",
+    "type-fest": "^6",
     "typescript": "^7"
   }
 }
