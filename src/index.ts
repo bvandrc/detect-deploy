@@ -42,11 +42,12 @@ const getIntegerInput = (name: string): number => {
 const sleep = (seconds: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000))
 
-// Everything runs inside one scope so that a bad input is thrown where the
-// handler below can turn it into a single annotation. Left at module level it
-// would escape as an uncaught exception and print a stack trace through the
-// bundle, which buries a plain "max-seconds must be an integer" in noise.
+/** Runs the action: polls the input url, then sets `deployed` and records the hash for the next run. */
 const main = async (): Promise<void> => {
+  // Everything runs inside one scope so that a bad input is thrown where the
+  // handler below can turn it into a single annotation. Left at module level it
+  // would escape as an uncaught exception and print a stack trace through the
+  // bundle, which buries a plain "max-seconds must be an integer" in noise.
   const targetUrl = getInput('url', { required: true })
   const maxSeconds = getIntegerInput('max-seconds')
   const interval = getIntegerInput('interval-seconds')
@@ -77,9 +78,12 @@ const main = async (): Promise<void> => {
       process.env.GITHUB_JOB,
     ].join('-')
 
-  // Used for both the baseline and every poll, so the two can never be hashed
-  // differently -- which would report a change on the first attempt of every
-  // run.
+  /**
+   * The sha256 of what the url serves now; throws on a failed request.
+   *
+   * Used for both the baseline and every poll, so the two can never be hashed
+   * differently, which would report a change on the first attempt of every run.
+   */
   const fetchHash = async (): Promise<string> => {
     const res = await fetch(targetUrl, {
       // The curl this replaced did not follow redirects, so a url that 301s
@@ -92,8 +96,12 @@ const main = async (): Promise<void> => {
     return createHash('sha256').update(body).digest('hex')
   }
 
-  // A cache miss is normal and a cache failure is survivable -- the run just
-  // falls back to a live baseline -- so neither is allowed to fail the step.
+  /**
+   * The hash recorded by the previous run, or null where there is none.
+   *
+   * A cache miss is normal and a cache failure is survivable (the run just
+   * falls back to a live baseline), so neither is allowed to fail the step.
+   */
   const restoreBaseline = async (): Promise<string | null> => {
     if (isFeatureAvailable()) {
       try {
@@ -125,6 +133,7 @@ const main = async (): Promise<void> => {
   // Set by record(), saved in the finally: a run that timed out still
   // re-records its hash, which keeps the entry clear of the eviction window.
   let hashToRecord: string | null = null
+  /** Writes the hash for the next run, and marks it to be saved to the cache. */
   const record = (hash: string): void => {
     writeFileSync(stateFile, `${hash}\n`)
     hashToRecord = hash
