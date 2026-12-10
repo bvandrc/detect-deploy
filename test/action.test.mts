@@ -224,10 +224,12 @@ test('a deploy that landed before the run started is detected on attempt 1', asy
     url: server.url,
     recordedHash: buildHash('<html>old</html>'),
   })
-  assert.equal(run.outputs.deployed, 'true')
+  assert.partialDeepStrictEqual(run, {
+    outputs: { deployed: 'true' },
+    recorded: buildHash('<html>new</html>'),
+  })
   assert.match(run.stdout, /Baseline \(cache\)/)
   assert.match(run.stdout, /Attempt 1: new deploy detected/)
-  assert.equal(run.recorded, buildHash('<html>new</html>'))
 })
 
 test('a zero budget makes exactly one request and does not wait', async () => {
@@ -306,13 +308,15 @@ test('a malformed recorded hash is discarded rather than used as a baseline', as
 test('assume-deployed-on-first-run reports true without polling, but still records', async () => {
   const server = await createTestServer({ body: '<html>a</html>' })
   const run = await runAction({ url: server.url, assumeDeployed: true })
-  assert.equal(run.outputs.deployed, 'true')
+  assert.partialDeepStrictEqual(run, {
+    outputs: { deployed: 'true' },
+    recorded: buildHash('<html>a</html>'),
+  })
   assert.equal(
     server.requests,
     1,
     'should fetch once to seed the baseline, then stop'
   )
-  assert.equal(run.recorded, buildHash('<html>a</html>'))
   assert.doesNotMatch(run.stdout, /Attempt/)
 })
 
